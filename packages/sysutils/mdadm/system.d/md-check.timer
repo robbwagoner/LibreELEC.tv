@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily RAID check
+
+[Timer]
+# After each boot, because the machine is not always on, and then daily
+OnBootSec=5min
+OnCalendar=*-*-* 18:00:00 UTC
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,7 @@
+[Unit]
+Description=Report degraded RAID arrays
+
+[Service]
+Type=oneshot
+# Raises DegradedArray (and SparesMissing) again for as long as the problem lasts
+ExecStart=/usr/sbin/mdadm --monitor --scan --oneshot

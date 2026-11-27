@@ -1,0 +1,4 @@
+# Automatically mount Linux RAID MD devices
+# udev must not wait for the script: its systemd-mount waits for the md device
+# unit, which is not ready until udev has finished with the device.
+ACTION=="add", SUBSYSTEM=="block", KERNEL=="md*", ENV{DEVTYPE}=="disk", RUN+="/usr/bin/systemd-run --no-block /usr/bin/mount-md-device.sh %k"
