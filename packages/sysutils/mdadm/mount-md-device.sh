@@ -6,7 +6,12 @@
 
 MD_DEVICE="/dev/$1"
 MOUNT_BASE="/var/media"
-KODI_NOTIFY="/usr/bin/kodi-notify.sh"
+# The notify scripts are taken from this directory, so copies in /storage work too
+NOTIFY_DIR="$(dirname "$0")"
+KODI_NOTIFY="${NOTIFY_DIR}/kodi-notify.sh"
+PUSHOVER_NOTIFY="${NOTIFY_DIR}/pushover-notify.sh"
+ALERT_TRIES_MAX=30
+ALERT_RETRY_SECONDS=10
 IS_TTY=false
 
 # Check if the script is being run in a terminal
@@ -25,6 +30,19 @@ debug(){
 log() {
     logger -t mount-md "$@"
     debug "$@"
+}
+
+# At boot, Kodi, the network and the clock may not be ready yet, so repeat an
+# alert until it gets through (for about five minutes)
+deliver() {
+    local try=1
+    while [ ${try} -le ${ALERT_TRIES_MAX} ]; do
+        "$@" && return 0
+        sleep ${ALERT_RETRY_SECONDS}
+        try=$(( try + 1 )) # busybox has no C-style for loop
+    done
+    log "Gave up sending an alert with $1"
+    return 1
 }
 
 # Check if device is already mounted
@@ -81,6 +99,10 @@ until [[ ${MOUNT_TRIES} -gt ${MOUNT_TRIES_MAX} ]] ; do
     sleep 1
 done
 
-log "Failed to mount ${MD_DEVICE} at ${MOUNT_POINT} after ${MOUNT_TRIES_MAX} attempts."
-${KODI_NOTIFY} "Mount MD Failed" "Failed to mount ${MD_DEVICE} at ${MOUNT_POINT} after ${MOUNT_TRIES_MAX} attempts." 20000 error
+MESSAGE="Failed to mount ${MD_DEVICE} at ${MOUNT_POINT} after ${MOUNT_TRIES_MAX} attempts."
+log "${MESSAGE}"
+# Side by side, so that one waiting doesn't delay the other
+deliver "${PUSHOVER_NOTIFY}" "Mount MD Failed" "${MESSAGE}" 1 &
+deliver "${KODI_NOTIFY}" "Mount MD Failed" "${MESSAGE}" 20000 error &
+wait
 exit 1
